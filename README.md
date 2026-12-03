@@ -82,6 +82,15 @@ uv run main.py --url "https://open.spotify.com/playlist/YOUR_PLAYLIST_ID"
 Each song is downloaded as `NN title - artist.mp3`, where `NN` is its position
 in the playlist.
 
+Songs are downloaded in parallel (5 at a time by default, tuned for a Galaxy S21
+on 5G). Each song is retried up to 3 times with exponential backoff and jitter,
+so YouTube rate limits don't drop tracks. A summary of failed songs is printed
+at the end. To change the parallelism:
+
+```bash
+uv run main.py --url "..." -j 3
+```
+
 ## Requirements
 
 - Python 3.12+
