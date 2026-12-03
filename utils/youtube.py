@@ -1,10 +1,14 @@
 import glob
 import os
+import random
 import re
 import subprocess
 import sys
+import time
 
 # for termux use /storage/emulated/0/storage/downloads/spoti2yt
+MAX_ATTEMPTS = 3
+
 OUT_DIR = os.path.join(os.path.expanduser("~"), "storage", "downloads", "spoti2yt")
 os.makedirs(OUT_DIR, exist_ok=True)
 mp3_files = glob.glob(os.path.join(OUT_DIR, "*.mp3"))
@@ -46,8 +50,9 @@ def slugify(text: str) -> str:
     return text[:120]
 
 
-def download_song(title: str, artist: str, sequence: int = 0):
-    print(f"Downloading: {title} - {artist}")
+def download_song(title: str, artist: str, sequence: int = 0) -> bool:
+    """Download one song. Returns True on success."""
+    print(f"Downloading: {title} - {artist}", flush=True)
     safe_title = slugify(title)
     safe_artist = slugify(artist)
 
@@ -68,8 +73,29 @@ def download_song(title: str, artist: str, sequence: int = 0):
         "128K",
         "--postprocessor-args",
         "ffmpeg:-ar 44100 -ac 2 -acodec libmp3lame",
+        "--retries",
+        "5",
+        "--socket-timeout",
+        "30",
+        "--no-progress",
+        "-q",
+        "--no-warnings",
         "-o",
         out_path,
     ]
 
-    subprocess.run(cmd, check=False)
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        result = subprocess.run(cmd, check=False)
+        if result.returncode == 0:
+            return True
+        if attempt < MAX_ATTEMPTS:
+            # Exponential backoff + jitter so parallel workers don't retry in lockstep
+            delay = 2**attempt + random.uniform(0, 2)
+            print(
+                f"Retry {attempt}/{MAX_ATTEMPTS - 1} in {delay:.0f}s: {title} - {artist}",
+                flush=True,
+            )
+            time.sleep(delay)
+
+    print(f"FAILED: {title} - {artist}", flush=True)
+    return False
